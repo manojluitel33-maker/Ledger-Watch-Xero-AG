@@ -813,10 +813,13 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
       .map((k) => ({ key: k, count: counts[k] }));
   }, [xeroAccounts, selectedAccount]);
 
+  // Never auto-pick a month on the person's behalf — always require an
+  // explicit choice from the dropdown. The only thing this effect does is
+  // clear a month that no longer applies (e.g. after switching accounts),
+  // so Step 2 shows a blank "— choose a month —" prompt instead of ever
+  // silently substituting a different month than the one you meant to run.
   useEffect(() => {
-    if (availableMonths.length && !availableMonths.find((m) => m.key === selectedMonth)) {
-      setSelectedMonth(availableMonths[0].key);
-    }
+    if (selectedMonth && !availableMonths.find((m) => m.key === selectedMonth)) setSelectedMonth("");
   }, [availableMonths]);
 
   const monthLabel = (key) => {
@@ -1128,6 +1131,7 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 style={{ width: "100%", maxWidth: 320, marginBottom: 8 }}
               >
+                {!selectedMonth && <option value="">— choose a month —</option>}
                 {availableMonths.map((m) => (
                   <option key={m.key} value={m.key}>
                     {monthLabel(m.key)} — {m.count} transactions
@@ -1283,7 +1287,7 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
             )}
 
             {runs.length < 3 && (
-              <button className="btn-ghost btn" style={{ marginTop: 16 }} onClick={() => setStep(1)}>
+              <button className="btn-ghost btn" style={{ marginTop: 16 }} onClick={() => { setSelectedMonth(""); setStep(1); }}>
                 + Add another reconciliation ({runs.length}/3)
               </button>
             )}

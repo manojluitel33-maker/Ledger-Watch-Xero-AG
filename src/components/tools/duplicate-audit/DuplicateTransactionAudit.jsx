@@ -208,8 +208,8 @@ function duplicateSentence(res, kind) {
   const extra = res.thisTx.slice(0, 2).map((t) => fmtAmt(t[2])).join(" and ");
   return (
     <>
-      <b>{esc(res.label)}</b> ({kind}) shows <b>{res.thisCount}</b> transactions this month ({extra}
-      {res.thisCount > 2 ? `, +${res.thisCount - 2} more` : ""}, total {fmtAmt(res.thisAmt)}) — but posted only once in {Math.round(res.freq)}%
+      <b>{esc(res.label)}</b> ({kind}) has <b>{res.thisCount}</b> transactions this month ({extra}
+      {res.thisCount > 2 ? `, +${res.thisCount - 2} more` : ""}, total {fmtAmt(res.thisAmt)}), even though it only had 1 transaction in {Math.round(res.freq)}%
       of its {res.otherActive.length} other active month{res.otherActive.length === 1 ? "" : "s"}.
     </>
   );
@@ -393,16 +393,16 @@ function getObservations(transactions, settingsOverride) {
   months.forEach((m) => {
     const vRes = analyzeGroup(dataset, months, m, s.thresholdPct, s.minHistoryMonths, s.materialityThreshold, (t) => t[1], (k) => k);
     vRes.flagged.forEach((r) => obs.push({ module: "duplicate", monthKey: m, monthLabelStr: monthLabel(m), title: "Possible Duplicate",
-      issue: `${r.label} posted ${r.thisCount} times this month (${fmtAmt(r.thisAmt)} total) — usually it's just once.`,
-      recommendation: "Worth checking it's not a duplicate payment.",
-      detailedIssue: `${r.label} posted ${r.thisCount} times this month totaling ${fmtAmt(r.thisAmt)} — it's been a single transaction in ${Math.round(r.freq)}% of the last ${r.otherActive.length} active month${r.otherActive.length === 1 ? "" : "s"}.`,
-      detailedRecommendation: "Worth pulling up both transactions to confirm they're not the same invoice paid twice." }));
+      issue: `${r.label}: Entered ${r.thisCount} times in ${monthLabel(m)} (${fmtAmt(r.thisAmt)} total), even though it is usually only entered once a month.`,
+      recommendation: "Check whether the same bill or payment was entered twice by mistake.",
+      detailedIssue: `${r.label}: Entered ${r.thisCount} times this month totaling ${fmtAmt(r.thisAmt)}. In ${Math.round(r.freq)}% of the last ${r.otherActive.length} active month${r.otherActive.length === 1 ? "" : "s"}, this supplier only had one transaction.`,
+      detailedRecommendation: "Open the transactions for this supplier and check whether the same invoice or payment was accidentally recorded twice." }));
     const aRes = analyzeGroup(dataset, months, m, s.thresholdPct, s.minHistoryMonths, s.materialityThreshold, (t) => dataset.accounts[t[3]][0], (k) => k);
     aRes.flagged.forEach((r) => obs.push({ module: "duplicate", monthKey: m, monthLabelStr: monthLabel(m), title: "Possible Duplicate",
-      issue: `The ${r.label} account saw ${r.thisCount} transactions this month (${fmtAmt(r.thisAmt)} total) — usually it's just one.`,
-      recommendation: "Worth checking it's not a duplicate payment.",
-      detailedIssue: `The ${r.label} account saw ${r.thisCount} transactions this month totaling ${fmtAmt(r.thisAmt)} — it's been a single transaction in ${Math.round(r.freq)}% of the last ${r.otherActive.length} active month${r.otherActive.length === 1 ? "" : "s"}.`,
-      detailedRecommendation: "Worth pulling up both transactions to confirm they're not the same invoice paid twice." }));
+      issue: `${r.label}: Has ${r.thisCount} transactions in ${monthLabel(m)} (${fmtAmt(r.thisAmt)} total), even though it usually only has one a month.`,
+      recommendation: "Check whether the same bill or payment was entered twice by mistake.",
+      detailedIssue: `${r.label}: Has ${r.thisCount} transactions this month totaling ${fmtAmt(r.thisAmt)}. In ${Math.round(r.freq)}% of the last ${r.otherActive.length} active month${r.otherActive.length === 1 ? "" : "s"}, this category only had one transaction.`,
+      detailedRecommendation: "Open the transactions in this expense category and check whether the same invoice or payment was accidentally recorded twice." }));
   });
   return obs;
 }

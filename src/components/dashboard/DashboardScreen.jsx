@@ -60,28 +60,31 @@ function DashboardScreen({ transactions, coaAccounts, bankRecoSnapshot, bankFile
       if (!results) return;
       const monthLbl = month ? `${MONTH_NAMES_FULL[Number(month.split("-")[1]) - 1]} ${month.split("-")[0]}` : "the reconciled period";
       if (results.possible?.length) {
+        const count = results.possible.length;
         const sum = results.possible.reduce((s, m) => s + Math.abs(m.xero.amount), 0);
         obs.push({ module: "reconciliation", monthKey: month, monthLabelStr: monthLbl, title: "Date Mismatch",
-          issue: `${results.possible.length} item${results.possible.length === 1 ? "" : "s"} on ${account} matched on amount but not date this month.`,
-          recommendation: "Worth a quick review.",
-          detailedIssue: `${results.possible.length} item${results.possible.length === 1 ? "" : "s"} on ${account} matched on amount but not date this month, totaling ${fmt$(sum)}.`,
-          detailedRecommendation: "Worth a quick review — a payment posted a day or two off from the bank clearing date would explain it." });
+          issue: `${account}: ${count} transaction${count === 1 ? "" : "s"} matched the amount on the bank statement, but the date is different.`,
+          recommendation: `Check the dates in Xero and on the bank statement to confirm ${count === 1 ? "it is the same transaction" : "they are the same transactions"}.`,
+          detailedIssue: `${account}: ${count} transaction${count === 1 ? "" : "s"} (totaling ${fmt$(sum)}) matched the amount on the bank statement, but the date in Xero is different.`,
+          detailedRecommendation: "Check whether the date in Xero is just a day or two different from when the money entered or left the bank account." });
       }
       if (results.xeroOnly?.length) {
+        const count = results.xeroOnly.length;
         const sum = results.xeroOnly.reduce((s, t) => s + Math.abs(t.amount), 0);
-        obs.push({ module: "reconciliation", monthKey: month, monthLabelStr: monthLbl, title: "Missing From Bank",
-          issue: `${results.xeroOnly.length} entr${results.xeroOnly.length === 1 ? "y" : "ies"} booked in Xero for ${account} ${results.xeroOnly.length === 1 ? "hasn't" : "haven't"} shown up in the bank yet.`,
-          recommendation: "Worth confirming those payments actually cleared.",
-          detailedIssue: `${results.xeroOnly.length} entr${results.xeroOnly.length === 1 ? "y" : "ies"} booked in Xero for ${account} ${results.xeroOnly.length === 1 ? "hasn't" : "haven't"} shown up in the bank yet, totaling ${fmt$(sum)}.`,
-          detailedRecommendation: "Worth confirming those payments actually cleared, especially the larger ones." });
+        obs.push({ module: "reconciliation", monthKey: month, monthLabelStr: monthLbl, title: "Not on Bank Statement",
+          issue: `${account}: ${count} transaction${count === 1 ? "" : "s"} recorded in Xero ${count === 1 ? "is" : "are"} not yet showing on the bank statement.`,
+          recommendation: `Check whether ${count === 1 ? "this transaction actually happened and whether it appears" : "these transactions actually happened and whether they appear"} on the bank statement.`,
+          detailedIssue: `${account}: ${count} transaction${count === 1 ? "" : "s"} recorded in Xero, totaling ${fmt$(sum)}, ${count === 1 ? "is" : "are"} not yet showing on the bank statement.`,
+          detailedRecommendation: `Check whether ${count === 1 ? "this payment or deposit has actually gone through the bank. If it has, make sure it is" : "these payments or deposits have actually gone through the bank (starting with the larger amounts). If they have, make sure they are"} matched with the right transaction in Xero.` });
       }
       if (results.bankOnly?.length) {
+        const count = results.bankOnly.length;
         const sum = results.bankOnly.reduce((s, t) => s + Math.abs(t.amount), 0);
-        obs.push({ module: "reconciliation", monthKey: month, monthLabelStr: monthLbl, title: "Not Recorded in Xero",
-          issue: `${results.bankOnly.length} item${results.bankOnly.length === 1 ? "" : "s"} on the ${account} bank statement ${results.bankOnly.length === 1 ? "hasn't" : "haven't"} made it into Xero yet.`,
-          recommendation: "Worth booking those entries.",
-          detailedIssue: `${results.bankOnly.length} item${results.bankOnly.length === 1 ? "" : "s"} on the ${account} bank statement ${results.bankOnly.length === 1 ? "hasn't" : "haven't"} made it into Xero yet, totaling ${fmt$(sum)}.`,
-          detailedRecommendation: "Worth booking those entries so the account stays reconciled." });
+        obs.push({ module: "reconciliation", monthKey: month, monthLabelStr: monthLbl, title: "Missing From Xero",
+          issue: `${account}: ${count} transaction${count === 1 ? "" : "s"} appear${count === 1 ? "s" : ""} on the bank statement but ${count === 1 ? "has" : "have"} not yet been entered into Xero.`,
+          recommendation: `Add ${count === 1 ? "this missing transaction" : "these missing transactions"} to Xero so your records match the bank statement.`,
+          detailedIssue: `${account}: ${count} transaction${count === 1 ? "" : "s"} totaling ${fmt$(sum)} appear${count === 1 ? "s" : ""} on the bank statement but ${count === 1 ? "has" : "have"} not yet been entered into Xero.`,
+          detailedRecommendation: `Add ${count === 1 ? "this missing transaction" : "these missing transactions"} to Xero so that your accounting records match the bank statement.` });
       }
     });
     return obs;
@@ -172,6 +175,29 @@ function DashboardScreen({ transactions, coaAccounts, bankRecoSnapshot, bankFile
   const escapeHtml = (s) => String(s ?? "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+  const renderObsLine = (text) => {
+    if (typeof text !== "string") return text;
+    const idx = text.indexOf(": ");
+    if (idx > 0 && idx <= 60) {
+      return (
+        <>
+          <strong>{text.slice(0, idx + 1)}</strong>
+          {text.slice(idx + 1)}
+        </>
+      );
+    }
+    return text;
+  };
+
+  const formatObsLineHtml = (text) => {
+    if (typeof text !== "string") return escapeHtml(text);
+    const idx = text.indexOf(": ");
+    if (idx > 0 && idx <= 60) {
+      return `<b>${escapeHtml(text.slice(0, idx + 1))}</b>${escapeHtml(text.slice(idx + 1))}`;
+    }
+    return escapeHtml(text);
+  };
+
   // Minimalist, narrative-style export — reads like a short memo of
   // observations, not a data table or dashboard. Builds a plain print
   // document and hands off to the browser's own print-to-PDF, so no
@@ -189,11 +215,11 @@ function DashboardScreen({ transactions, coaAccounts, bankRecoSnapshot, bankFile
         ${group.items.map((o) => {
           const rec = (detailLevel === "detailed" && o.detailedRecommendation) || o.recommendation || "";
           if (detailLevel === "detailed" && Array.isArray(o.detailedIssue)) {
-            const paras = o.detailedIssue.map((p) => `<div class="obs-para">${escapeHtml(p)}</div>`).join("");
+            const paras = o.detailedIssue.map((p) => `<div class="obs-para">${formatObsLineHtml(p)}</div>`).join("");
             return `<div class="obs"><span class="mod">${escapeHtml(moduleLabel(o.module))}</span> — <b>${escapeHtml(o.title || "")}</b>${paras}${rec ? `<div class="obs-para">${escapeHtml(rec)}</div>` : ""}</div>`;
           }
           const issue = (detailLevel === "detailed" && o.detailedIssue) || o.issue || o.text || "";
-          return `<div class="obs"><span class="mod">${escapeHtml(moduleLabel(o.module))}</span> — <b>${escapeHtml(o.title || "")}</b>: ${escapeHtml(issue)}${rec ? ` ${escapeHtml(rec)}` : ""}</div>`;
+          return `<div class="obs"><span class="mod">${escapeHtml(moduleLabel(o.module))}</span> — <b>${escapeHtml(o.title || "")}</b>: ${formatObsLineHtml(issue)}${rec ? ` ${escapeHtml(rec)}` : ""}</div>`;
         }).join("")}
       </div>
     `).join("");
@@ -481,8 +507,8 @@ function DashboardScreen({ transactions, coaAccounts, bankRecoSnapshot, bankFile
                     <thead>
                       <tr style={{ background: shellColors.bg }}>
                         <th style={{ textAlign: "left", padding: "8px 16px", fontSize: 10.5, textTransform: "uppercase", color: shellColors.inkFaint, fontWeight: 700, width: "18%" }}>Title</th>
-                        <th style={{ textAlign: "left", padding: "8px 16px", fontSize: 10.5, textTransform: "uppercase", color: shellColors.inkFaint, fontWeight: 700, width: "52%" }}>Issue</th>
-                        <th style={{ textAlign: "left", padding: "8px 16px", fontSize: 10.5, textTransform: "uppercase", color: shellColors.inkFaint, fontWeight: 700, width: "30%" }}>Recommendation</th>
+                        <th style={{ textAlign: "left", padding: "8px 16px", fontSize: 10.5, textTransform: "uppercase", color: shellColors.inkFaint, fontWeight: 700, width: "47%" }}>Issue</th>
+                        <th style={{ textAlign: "left", padding: "8px 16px", fontSize: 10.5, textTransform: "uppercase", color: shellColors.inkFaint, fontWeight: 700, width: "35%" }}>What You Should Check</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -494,16 +520,16 @@ function DashboardScreen({ transactions, coaAccounts, bankRecoSnapshot, bankFile
                             </span>
                             <div style={{ fontWeight: 700, color: shellColors.ink }}>{o.title || moduleLabel(o.module)}</div>
                           </td>
-                          <td style={{ padding: "10px 16px", verticalAlign: "top", color: shellColors.ink }}>
+                          <td style={{ padding: "10px 16px", verticalAlign: "top", color: shellColors.ink, lineHeight: 1.5 }}>
                             {detailLevel === "detailed" && Array.isArray(o.detailedIssue) ? (
                               o.detailedIssue.map((para, pi) => (
-                                <div key={pi} style={{ marginBottom: pi < o.detailedIssue.length - 1 ? 8 : 0 }}>{para}</div>
+                                <div key={pi} style={{ marginBottom: pi < o.detailedIssue.length - 1 ? 8 : 0 }}>{renderObsLine(para)}</div>
                               ))
                             ) : (
-                              (detailLevel === "detailed" && o.detailedIssue) || o.issue || o.text
+                              renderObsLine((detailLevel === "detailed" && o.detailedIssue) || o.issue || o.text)
                             )}
                           </td>
-                          <td style={{ padding: "10px 16px", verticalAlign: "top", color: shellColors.inkMuted }}>{(detailLevel === "detailed" && o.detailedRecommendation) || o.recommendation || "—"}</td>
+                          <td style={{ padding: "10px 16px", verticalAlign: "top", color: shellColors.inkMuted, lineHeight: 1.5 }}>{(detailLevel === "detailed" && o.detailedRecommendation) || o.recommendation || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

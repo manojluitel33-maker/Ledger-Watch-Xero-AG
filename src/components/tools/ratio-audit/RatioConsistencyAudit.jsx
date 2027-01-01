@@ -29,6 +29,10 @@ function monthKeyLabel(key) {
   const [y, m] = key.split("-").map(Number);
   return `${MONTH_ABBR[m - 1]} ${y}`;
 }
+function monthKeyLabelFull(key) {
+  const [y, m] = key.split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+}
 function median(arr) {
   if (!arr.length) return 0;
   const s = [...arr].sort((a, b) => a - b);
@@ -367,20 +371,20 @@ function getObservations(transactions, coaAccounts, settingsOverride) {
 
   const obs = [];
   byMonth.forEach((groups, k) => {
-    const monthName = monthKeyLabel(k);
+    const monthName = monthKeyLabelFull(k);
     const joinNames = (items) => { const n = items.map((i) => i.name); return n.length === 1 ? n[0] : n.slice(0, -1).join(", ") + " and " + n[n.length - 1]; };
-    const spikeParas = (items) => items.map((i) => `${i.name} was ${fmtPct(i.ratio)} of sales this month, well above its typical ${fmtPct(i.typicalRatio)}.`);
-    const lowParas = (items) => items.map((i) => `${i.name} was ${fmtPct(i.ratio)} of sales this month, well below its typical ${fmtPct(i.typicalRatio)}.`);
-    if (groups.spike.length) obs.push({ module: "ratio", monthKey: k, monthLabelStr: monthName, title: "Ratio Above Usual",
-      issue: `${joinNames(groups.spike)} took a bigger bite out of sales than usual this month.`,
-      recommendation: "Worth a closer look.",
+    const spikeParas = (items) => items.map((i) => `${i.name}: Made up ${fmtPct(i.ratio)} of total sales in ${monthName}, compared with the usual ${fmtPct(i.typicalRatio)}.`);
+    const lowParas = (items) => items.map((i) => `${i.name}: Made up ${fmtPct(i.ratio)} of total sales in ${monthName}, compared with the usual ${fmtPct(i.typicalRatio)}.`);
+    if (groups.spike.length) obs.push({ module: "ratio", monthKey: k, monthLabelStr: monthName, title: "Higher Share of Sales",
+      issue: `${joinNames(groups.spike)} made up a much bigger percentage of sales than usual in ${monthName}.`,
+      recommendation: "Check why this cost grew faster than sales — there may be an extra bill, a price increase, or an entry error.",
       detailedIssue: spikeParas(groups.spike),
-      detailedRecommendation: "Worth a closer look — check whether it grew in step with sales or on its own." });
-    if (groups.low.length) obs.push({ module: "ratio", monthKey: k, monthLabelStr: monthName, title: "Ratio Below Usual",
-      issue: `${joinNames(groups.low)} took a smaller share of sales than usual this month.`,
-      recommendation: "Worth checking nothing was missed or miscoded.",
+      detailedRecommendation: "This cost is taking up a bigger share of sales than usual. Check whether there was a genuine extra cost, a drop in sales, or a transaction entered by mistake." });
+    if (groups.low.length) obs.push({ module: "ratio", monthKey: k, monthLabelStr: monthName, title: "Lower Share of Sales",
+      issue: `${joinNames(groups.low)} made up a much smaller percentage of sales than usual in ${monthName}.`,
+      recommendation: "Check whether any invoices are missing or were entered under a different expense category.",
       detailedIssue: lowParas(groups.low),
-      detailedRecommendation: "Worth checking nothing was missed or miscoded this month." });
+      detailedRecommendation: "This cost is smaller compared with sales than usual. Check whether any invoices are still missing from this month or were entered under the wrong category." });
   });
   return obs;
 }

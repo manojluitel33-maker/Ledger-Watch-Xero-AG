@@ -243,10 +243,10 @@ function ExpenseConsistencyAudit({ transactions, coaAccounts }) {
     const f = flags[effectiveSummaryMonth];
     const value = Math.abs(acc.byMonth[effectiveSummaryMonth] || 0);
     const monthName = effectiveSummaryMonth ? monthKeyLabelFull(effectiveSummaryMonth) : "";
-    if (f === "missing") return <><b>{acc.name}</b> has not been booked in {monthName} — typical is ~{fmtCompact(typical)}.</>;
-    if (f === "spike") return <><b>{acc.name}</b> spiked in {monthName} — {fmtCompact(value)} booked, well above the typical ~{fmtCompact(typical)}.</>;
-    if (f === "pattern") return <><b>{acc.name}</b> varies from its usual pattern in {monthName} — {fmtCompact(value)} booked, but {fmtCompact(pattern.value)} repeats in most other months.</>;
-    return <><b>{acc.name}</b> was booked low in {monthName} — only {fmtCompact(value)}, typical is ~{fmtCompact(typical)}.</>;
+    if (f === "missing") return <><b>{acc.name}</b> has no costs recorded in {monthName} — it is usually around ${fmtCompact(typical)} per month.</>;
+    if (f === "spike") return <><b>{acc.name}</b> was much higher than usual in {monthName} — ${fmtCompact(value)} was recorded, compared with the usual ${fmtCompact(typical)}.</>;
+    if (f === "pattern") return <><b>{acc.name}</b> was different from its usual monthly pattern in {monthName} — ${fmtCompact(value)} was recorded, compared with the usual ${fmtCompact(pattern.value)}.</>;
+    return <><b>{acc.name}</b> was much lower than usual in {monthName} — ${fmtCompact(value)} was recorded, compared with the usual ${fmtCompact(typical)}.</>;
   };
 
   return (
@@ -510,34 +510,34 @@ function getObservations(transactions, coaAccounts, settingsOverride) {
 
   const obs = [];
   byMonth.forEach((groups, k) => {
-    const monthName = monthKeyLabel(k);
+    const monthName = monthKeyLabelFull(k);
     const joinNames = (items) => { const n = items.map((i) => i.name); return n.length === 1 ? n[0] : n.slice(0, -1).join(", ") + " and " + n[n.length - 1]; };
     const wasWere = (items) => items.length === 1 ? "was" : "were";
-    const missingParas = (items) => items.map((i) => `${i.name} typically posts around $${fmtCompact(i.typical)} a month, but nothing came through in ${monthName}.`);
-    const lowParas = (items) => items.map((i) => `${i.name} came in at $${fmtCompact(i.actual)} this month, well below its typical $${fmtCompact(i.typical)}.`);
-    const spikeParas = (items) => items.map((i) => `${i.name} came in at $${fmtCompact(i.actual)} this month, well above its typical $${fmtCompact(i.typical)}.`);
-    const patternParas = (items) => items.map((i) => `${i.name} posted $${fmtCompact(i.actual)} this month, breaking from its usual steady pattern.`);
+    const missingParas = (items) => items.map((i) => `${i.name}: Usually around $${fmtCompact(i.typical)} per month, but no costs were recorded in ${monthName}.`);
+    const lowParas = (items) => items.map((i) => `${i.name}: $${fmtCompact(i.actual)} was recorded this month, compared with the usual $${fmtCompact(i.typical)}.`);
+    const spikeParas = (items) => items.map((i) => `${i.name}: $${fmtCompact(i.actual)} was recorded this month, compared with the usual $${fmtCompact(i.typical)}.`);
+    const patternParas = (items) => items.map((i) => `${i.name}: $${fmtCompact(i.actual)} was recorded this month, which is different from the usual monthly pattern.`);
 
     if (groups.missing.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Missing Expense",
-      issue: `${joinNames(groups.missing)} ${wasWere(groups.missing)} due this month but nothing came through.`,
-      recommendation: "Worth confirming nothing was missed.",
+      issue: `${joinNames(groups.missing)} had no costs recorded in ${monthName}, even though ${groups.missing.length === 1 ? "it is" : "they are"} usually recorded every month.`,
+      recommendation: `Check whether any invoices or payments are missing from ${monthName}'s records, or were entered under a different category.`,
       detailedIssue: missingParas(groups.missing),
-      detailedRecommendation: "Worth confirming nothing was missed, or booked to a different account by mistake." });
-    if (groups.low.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Below Usual Spend",
-      issue: `${joinNames(groups.low)} came in lighter than usual this month.`,
-      recommendation: "Could just be timing — worth a glance.",
+      detailedRecommendation: `Check whether any invoices or payments are missing from ${monthName}'s records, or whether they were accidentally entered under a different expense category.` });
+    if (groups.low.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Lower Than Usual",
+      issue: `${joinNames(groups.low)} ${wasWere(groups.low)} much lower than usual in ${monthName}.`,
+      recommendation: "Check whether any invoices are still waiting to be entered.",
       detailedIssue: lowParas(groups.low),
-      detailedRecommendation: "Could just be timing — worth a glance to confirm nothing's outstanding." });
-    if (groups.spike.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Spend Spike",
-      issue: `${joinNames(groups.spike)} ran higher than usual this month.`,
-      recommendation: "Worth a quick look at what drove it.",
+      detailedRecommendation: "This cost is much lower than usual. Check whether all supplier invoices have been entered or whether some costs are still missing." });
+    if (groups.spike.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Higher Than Usual",
+      issue: `${joinNames(groups.spike)} ${wasWere(groups.spike)} much higher than usual in ${monthName}.`,
+      recommendation: "Check what caused the increase — it could be a one-off bill, a price increase, or an entry error.",
       detailedIssue: spikeParas(groups.spike),
-      detailedRecommendation: "Worth a quick look at what drove it — a one-off charge or a new rate would explain it." });
-    if (groups.pattern.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Off-Pattern Posting",
-      issue: `${joinNames(groups.pattern)} broke from ${groups.pattern.length === 1 ? "its" : "their"} usual pattern this month.`,
-      recommendation: "Worth checking the coding looks right.",
+      detailedRecommendation: "This cost is much higher than usual. Check the transactions to confirm whether there was a one-off expense, a price increase, or a mistake such as a duplicate entry." });
+    if (groups.pattern.length) obs.push({ module: "expense", monthKey: k, monthLabelStr: monthName, title: "Unusual Amount",
+      issue: `${joinNames(groups.pattern)} had a different amount than ${groups.pattern.length === 1 ? "its" : "their"} usual monthly pattern in ${monthName}.`,
+      recommendation: "Check whether the amount was entered under the correct expense category.",
       detailedIssue: patternParas(groups.pattern),
-      detailedRecommendation: "Worth checking the coding looks right, or confirming it's a one-off." });
+      detailedRecommendation: "Check whether all costs for this account were entered correctly under the right expense category, or whether this difference was a genuine one-off change." });
   });
   return obs;
 }

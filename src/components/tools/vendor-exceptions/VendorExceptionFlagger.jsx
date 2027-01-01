@@ -818,11 +818,13 @@ function getObservations(transactions, coaAccounts, settingsOverride) {
       const total = vd.records.length;
       obs.push({
         module: "vendor", monthKey, monthLabelStr: monthLabel,
-        title: "Vendor Coding Exception",
-        issue: `${v} was coded to ${catText} this month, instead of the usual ${formatCategories(vd)}.`,
-        recommendation: "Worth confirming that's intentional.",
-        detailedIssue: `${v} was coded to ${catText} this month — it's been coded to ${formatCategories(vd)} in ${normalCount} of its last ${total} transaction${total === 1 ? "" : "s"} on file.`,
-        detailedRecommendation: total >= 6 ? "Worth confirming that's intentional, since it's a break from a pretty consistent pattern." : "Worth confirming that's intentional — there isn't much history on this vendor yet, so it's worth a closer look either way.",
+        title: "Different Expense Category",
+        issue: `${v}: Entered under ${catText} this month, instead of the usual category (${formatCategories(vd)}).`,
+        recommendation: "Check whether this transaction was meant to use a different category or was entered in the wrong place.",
+        detailedIssue: `${v}: Entered under ${catText} this month, even though ${normalCount} of its last ${total} transaction${total === 1 ? "" : "s"} used ${formatCategories(vd)}.`,
+        detailedRecommendation: total >= 6
+          ? `Check whether this supplier was intentionally entered under a different expense category. It is usually recorded under ${formatCategories(vd)}.`
+          : "Check whether this expense category is correct. There are only a few past transactions for this supplier, so it is a good idea to double-check.",
       });
     });
   });

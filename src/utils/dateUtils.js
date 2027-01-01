@@ -23,9 +23,9 @@ export function parseSharedDate(v, pref) {
   if (typeof v === "string") {
     const s = v.trim();
     if (!s) return null;
-    let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    let m = s.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
     if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
-    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    m = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
     if (m) {
       let a = +m[1], b = +m[2], y = +m[3];
       if (y < 100) y += 2000;

@@ -1,15 +1,35 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { X } from "lucide-react";
 import { shellColors } from "../../constants/theme";
 import { guessBankMapping } from "../../utils/fileUtils";
+import { parseSharedDate, MONTH_ABBR } from "../../utils/dateUtils";
 import useViewport from "../../hooks/useViewport";
 
-function BankColumnMapper({ fields, fileName, initialMapping, onConfirm, onCancel }) {
+function BankColumnMapper({ fields, fileName, initialMapping, sampleRows, onConfirm, onCancel }) {
   const { isMobile } = useViewport();
-  const [mapping, setMapping] = useState(() => initialMapping || guessBankMapping(fields));
+  const [mapping, setMapping] = useState(() => {
+    const base = initialMapping || guessBankMapping(fields);
+    return { ...base, dateFormatPref: base.dateFormatPref || "dmy" };
+  });
   const selectStyle = { border: `1px solid ${shellColors.line}`, borderRadius: 8, padding: "7px 10px", fontSize: 13.5, width: "100%" };
   const labelStyle = { fontSize: 11, fontWeight: 700, color: shellColors.inkMuted, textTransform: "uppercase", marginBottom: 4, display: "block" };
   const blocked = !mapping.dateCol || (mapping.mode === "single" ? !mapping.amountCol : !mapping.debitCol || !mapping.creditCol);
+
+  const datePreview = useMemo(() => {
+    if (!sampleRows?.length || !mapping.dateCol) return null;
+    for (let i = 0; i < Math.min(sampleRows.length, 25); i++) {
+      const raw = sampleRows[i]?.[mapping.dateCol];
+      if (raw != null && String(raw).trim() !== "") {
+        const parsed = parseSharedDate(raw, mapping.dateFormatPref || "dmy");
+        const rawText = raw instanceof Date ? raw.toLocaleDateString() : String(raw).trim();
+        const parsedText = parsed && !isNaN(parsed)
+          ? `${parsed.getDate()} ${MONTH_ABBR[parsed.getMonth()]} ${parsed.getFullYear()}`
+          : "could not read date";
+        return { rawText, parsedText };
+      }
+    }
+    return null;
+  }, [sampleRows, mapping.dateCol, mapping.dateFormatPref]);
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(15,27,45,.4)", zIndex: 90, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: isMobile ? "16px 10px" : "40px 16px", overflowY: "auto" }}>
@@ -35,6 +55,22 @@ function BankColumnMapper({ fields, fileName, initialMapping, onConfirm, onCance
               <option value="">— none —</option>
               {fields.map((f) => <option key={f} value={f}>{f}</option>)}
             </select>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 14 }}>
+          <label style={labelStyle}>Ambiguous dates (e.g. 03/04)</label>
+          <select
+            value={mapping.dateFormatPref || "dmy"}
+            onChange={(e) => setMapping((m) => ({ ...m, dateFormatPref: e.target.value }))}
+            style={selectStyle}
+          >
+            <option value="dmy">Day/Month/Year</option>
+            <option value="mdy">Month/Day/Year</option>
+          </select>
+          <div style={{ fontSize: 10.5, color: shellColors.inkFaint, marginTop: 3 }}>
+            Used by: Bank Reconciliation
+            {datePreview ? ` · Sample: "${datePreview.rawText}" → ${datePreview.parsedText}` : ""}
           </div>
         </div>
 

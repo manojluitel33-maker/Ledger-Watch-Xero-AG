@@ -4,6 +4,7 @@ import {
   Upload, ChevronRight, Search, X, Check, FileSpreadsheet,
   Download, RefreshCw, Landmark, ArrowRight,
 } from "lucide-react";
+import { parseSharedDate } from "../../../utils/dateUtils";
 
 
 // ---------- helpers ----------
@@ -50,22 +51,8 @@ function excelSerialToDate(n) {
   return new Date(Math.round((n - 25569) * 86400 * 1000));
 }
 
-function toDate(v) {
-  if (v instanceof Date && !isNaN(v)) return v;
-  if (typeof v === "number") return excelSerialToDate(v);
-  if (typeof v === "string") {
-    const s = v.trim();
-    if (!s) return null;
-    let d = new Date(s);
-    if (!isNaN(d)) return d;
-    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-    if (m) {
-      let [, mm, dd, yy] = m;
-      if (yy.length === 2) yy = "20" + yy;
-      return new Date(parseInt(yy), parseInt(mm) - 1, parseInt(dd));
-    }
-  }
-  return null;
+function toDate(v, dateFormatPref = "dmy") {
+  return parseSharedDate(v, dateFormatPref);
 }
 
 function toAmount(v) {
@@ -88,9 +75,10 @@ function toAmount(v) {
 }
 
 function buildBankTx(rows, mapping) {
+  const dateFormatPref = mapping?.dateFormatPref || "dmy";
   return rows
     .map((r, i) => {
-      const date = toDate(r[mapping.dateCol]);
+      const date = toDate(r[mapping.dateCol], dateFormatPref);
       const desc = mapping.descCol ? r[mapping.descCol] ?? "" : "";
       let amount;
       if (mapping.mode === "single") {
@@ -708,6 +696,11 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
   const bankFileName = activeBankFile?.fileName || "";
 
   const [tolerance, setTolerance] = useState(3);
+  const [bankDateFormat, setBankDateFormat] = useState("dmy");
+
+  useEffect(() => {
+    setBankDateFormat(activeBankFile?.mapping?.dateFormatPref || activeBankFile?.dateFormatPref || "dmy");
+  }, [activeBankFile]);
 
   // Reconciliation results — up to 3 runs can be shown side-by-side via
   // tabs (either built up manually one at a time, or all at once when
@@ -721,9 +714,10 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
   }, [runs]);
   const [loadingMsg, setLoadingMsg] = useState("");
 
-  const computeReconciliation = (account, month, rows, mapping, tol) => {
+  const computeReconciliation = (account, month, rows, mapping, tol, dateFormatOverride) => {
     const allXeroTx = (xeroAccounts && xeroAccounts[account]) || [];
-    const allBankTx = buildBankTx(rows, mapping || {});
+    const effectiveMapping = { ...(mapping || {}), dateFormatPref: dateFormatOverride || mapping?.dateFormatPref || "dmy" };
+    const allBankTx = buildBankTx(rows, effectiveMapping);
     const xeroTx = filterByMonthWithBuffer(allXeroTx, month, tol);
     const bankTx = filterByMonthWithBuffer(allBankTx, month, tol);
     const r = reconcile(xeroTx, bankTx, tol);
@@ -765,13 +759,13 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
   const runReconciliation = useCallback(
     (tol) => {
       const t = tol ?? tolerance;
-      const r = computeReconciliation(selectedAccount, selectedMonth, bankRows, bankMapping, t);
+      const r = computeReconciliation(selectedAccount, selectedMonth, bankRows, bankMapping, t, bankDateFormat);
       addRun({
         id: "run_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         account: selectedAccount, month: selectedMonth, bankFileName, tolerance: t, results: r,
       });
     },
-    [xeroAccounts, selectedAccount, selectedMonth, bankRows, bankMapping, tolerance, bankFileName]
+    [xeroAccounts, selectedAccount, selectedMonth, bankRows, bankMapping, tolerance, bankDateFormat, bankFileName]
   );
 
   // Batch trigger from the Reports section — computes up to 3 runs at
@@ -1218,6 +1212,23 @@ function BankReconciliation({ transactions, onResultsChange, bankFiles, onGoToSh
                       <button className="btn-ghost btn" onClick={() => onGoToSharedFiles && onGoToSharedFiles()}>
                         Change in Shared Files
                       </button>
+                    </div>
+
+                    <div>
+                      <label className="field-label">Ambiguous dates (e.g. 03/04)</label>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
+                        <select
+                          value={bankDateFormat}
+                          onChange={(e) => setBankDateFormat(e.target.value)}
+                          style={{ width: 190 }}
+                        >
+                          <option value="dmy">Day/Month/Year</option>
+                          <option value="mdy">Month/Day/Year</option>
+                        </select>
+                        <span style={{ fontSize: 13, color: "var(--sub)" }}>
+                          how ambiguous bank statement dates are read
+                        </span>
+                      </div>
                     </div>
 
                     <div>

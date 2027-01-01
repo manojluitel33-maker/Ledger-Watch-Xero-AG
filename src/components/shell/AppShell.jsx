@@ -50,12 +50,22 @@ function AppShell() {
 
   const handleSharedUpload = useCallback((file) => {
     setFileError("");
+    const isCsv = file.name.toLowerCase().endsWith(".csv");
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
-        const sheetName = wb.SheetNames.find((n) => /transaction/i.test(n)) || wb.SheetNames[0];
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null, raw: true });
+        let rows = [];
+        if (isCsv) {
+          // Keep CSV date cells as raw strings so parseSharedDate applies the
+          // user's selected Day/Month/Year vs Month/Day/Year preference instead
+          // of SheetJS guessing US MM/DD/YYYY upfront.
+          const parsed = Papa.parse(e.target.result, { header: false, skipEmptyLines: false });
+          rows = parsed.data || [];
+        } else {
+          const wb = XLSX.read(e.target.result, { type: "array", cellDates: true });
+          const sheetName = wb.SheetNames.find((n) => /transaction/i.test(n)) || wb.SheetNames[0];
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null, raw: true });
+        }
         if (!rows.length) { setFileError("Could not find any rows in " + file.name + "."); return; }
         setSharedFile({ fileName: file.name, rawRows: rows });
         setSharedMapping(null);
@@ -64,7 +74,8 @@ function AppShell() {
         setFileError("Could not read " + file.name + ": " + err.message);
       }
     };
-    reader.readAsArrayBuffer(file);
+    if (isCsv) reader.readAsText(file);
+    else reader.readAsArrayBuffer(file);
   }, []);
 
   const handleRemoveSharedFile = () => {
@@ -148,7 +159,8 @@ function AppShell() {
   };
 
   const handleBankMappingConfirm = (id, mapping) => {
-    setBankFiles((prev) => prev.map((f) => (f.id === id ? { ...f, mapping } : f)));
+    const dateFormatPref = mapping.dateFormatPref || "dmy";
+    setBankFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dateFormatPref, mapping: { ...mapping, dateFormatPref } } : f)));
     setBankMapperOpenId(null);
   };
 
@@ -162,6 +174,17 @@ function AppShell() {
 
   const handleSetBankTolerance = (id, tolerance) => {
     setBankFiles((prev) => prev.map((f) => (f.id === id ? { ...f, tolerance } : f)));
+  };
+
+  const handleSetBankDateFormat = (id, dateFormatPref) => {
+    setBankFiles((prev) => prev.map((f) => {
+      if (f.id !== id) return f;
+      return {
+        ...f,
+        dateFormatPref,
+        mapping: f.mapping ? { ...f.mapping, dateFormatPref } : f.mapping,
+      };
+    }));
   };
 
   const handleToggleBankReco = (id) => {
@@ -542,6 +565,7 @@ function AppShell() {
             onEditBankMapping={(id) => setBankMapperOpenId(id)} onSetBankLabel={handleSetBankLabel}
             onSetBankMonth={handleSetBankMonth}
             onSetBankTolerance={handleSetBankTolerance}
+            onSetBankDateFormat={handleSetBankDateFormat}
             onRunReport={handleRunReport}
           />
         )}
@@ -595,7 +619,8 @@ function AppShell() {
           <BankColumnMapper
             fields={editingBankFile.fields}
             fileName={editingBankFile.fileName}
-            initialMapping={editingBankFile.mapping}
+            sampleRows={editingBankFile.rows}
+            initialMapping={editingBankFile.mapping ? { ...editingBankFile.mapping, dateFormatPref: editingBankFile.mapping.dateFormatPref || editingBankFile.dateFormatPref || "dmy" } : null}
             onConfirm={(m) => handleBankMappingConfirm(bankMapperOpenId, m)}
             onCancel={() => setBankMapperOpenId(null)}
           />

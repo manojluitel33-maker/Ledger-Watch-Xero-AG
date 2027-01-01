@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { shellColors } from "../../constants/theme";
 import { UNIVERSAL_FIELDS } from "../../constants/tools";
 import { guessHeaderRowUniversal } from "../../utils/fileUtils";
+import { parseSharedDate, MONTH_ABBR } from "../../utils/dateUtils";
 import useViewport from "../../hooks/useViewport";
 
 function UniversalColumnMapper({ rows, fileName, initialMapping, onConfirm, onCancel }) {
@@ -20,8 +21,12 @@ function UniversalColumnMapper({ rows, fileName, initialMapping, onConfirm, onCa
   }, [rows, headerRowIdx]);
 
   const guessFor = (field) => {
-    const c = columns.find((c) => field.match.test(c.label));
-    return c ? c.index : -1;
+    const patterns = field.matches || [field.match];
+    for (const re of patterns) {
+      const c = columns.find((col) => re.test(col.label));
+      if (c) return c.index;
+    }
+    return -1;
   };
   const [mapping, setMapping] = useState(() => {
     if (initialMapping?.mapping) return initialMapping.mapping;
@@ -31,6 +36,26 @@ function UniversalColumnMapper({ rows, fileName, initialMapping, onConfirm, onCa
   });
   const [dateFormatPref, setDateFormatPref] = useState(initialMapping?.dateFormatPref || "dmy");
   const missingRequired = UNIVERSAL_FIELDS.filter((f) => f.required && (mapping[f.key] == null || mapping[f.key] < 0));
+
+  const selectedAmountLabel = columns.find((c) => c.index === mapping.amount)?.label || "";
+  const hasAmountColumn = columns.some((c) => /\bamount\b|\bamt\b/i.test(c.label));
+  const amountLooksWrong = hasAmountColumn && /^(debit|credit)$/i.test(selectedAmountLabel.trim());
+
+  const datePreview = useMemo(() => {
+    if (mapping.date == null || mapping.date < 0) return null;
+    for (let i = headerRowIdx + 1; i < Math.min(rows.length, headerRowIdx + 25); i++) {
+      const raw = rows[i]?.[mapping.date];
+      if (raw != null && String(raw).trim() !== "") {
+        const parsed = parseSharedDate(raw, dateFormatPref);
+        const rawText = raw instanceof Date ? raw.toLocaleDateString() : String(raw).trim();
+        const parsedText = parsed && !isNaN(parsed)
+          ? `${parsed.getDate()} ${MONTH_ABBR[parsed.getMonth()]} ${parsed.getFullYear()}`
+          : "could not read date";
+        return { rawText, parsedText };
+      }
+    }
+    return null;
+  }, [rows, headerRowIdx, mapping.date, dateFormatPref]);
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(15,27,45,.4)", zIndex: 90, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: isMobile ? "16px 10px" : "40px 16px", overflowY: "auto" }}>
@@ -69,6 +94,11 @@ function UniversalColumnMapper({ rows, fileName, initialMapping, onConfirm, onCa
                 {columns.map((c) => <option key={c.index} value={c.index}>{c.label}</option>)}
               </select>
               <div style={{ fontSize: 10.5, color: shellColors.inkFaint, marginTop: 3 }}>Used by: {f.usedBy}</div>
+              {f.key === "amount" && amountLooksWrong && (
+                <div style={{ fontSize: 10.5, color: shellColors.warn, marginTop: 3, fontWeight: 600 }}>
+                  You selected &ldquo;{selectedAmountLabel}&rdquo; — consider choosing the Amount column instead so payments aren&rsquo;t read as $0.00.
+                </div>
+              )}
             </div>
           ))}
           <div>
@@ -77,7 +107,9 @@ function UniversalColumnMapper({ rows, fileName, initialMapping, onConfirm, onCa
               <option value="dmy">Day/Month/Year</option>
               <option value="mdy">Month/Day/Year</option>
             </select>
-            <div style={{ fontSize: 10.5, color: shellColors.inkFaint, marginTop: 3 }}>Used by: Duplicate Audit, Vendor Review</div>
+            <div style={{ fontSize: 10.5, color: shellColors.inkFaint, marginTop: 3 }}>
+              Used by: all four tools{datePreview ? ` · Sample: "${datePreview.rawText}" → ${datePreview.parsedText}` : ""}
+            </div>
           </div>
         </div>
 

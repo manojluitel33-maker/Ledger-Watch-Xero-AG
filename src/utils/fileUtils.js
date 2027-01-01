@@ -8,7 +8,7 @@ export function guessHeaderRowUniversal(rows) {
     const textCount = row.filter((c) => typeof c === "string" && c.trim() !== "").length;
     if (textCount < 2) continue;
     const lookahead = rows.slice(i + 1, i + 12);
-    const hasDateAhead = lookahead.some((r) => r && r.some((c) => c instanceof Date || typeof c === "number"));
+    const hasDateAhead = lookahead.some((r) => r && r.some((c) => c instanceof Date || typeof c === "number" || (typeof c === "string" && /^\d{1,4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,4}/.test(c.trim()))));
     if (hasDateAhead) return i;
   }
   return 0;
@@ -34,6 +34,7 @@ export function guessBankMapping(fields) {
     flipSign: false,
     debitCol: guessDebit || "",
     creditCol: guessCredit || "",
+    dateFormatPref: "dmy",
   };
 }
 

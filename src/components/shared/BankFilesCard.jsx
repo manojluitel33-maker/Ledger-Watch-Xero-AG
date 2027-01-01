@@ -2,7 +2,7 @@ import React, { useRef } from "react";
 import { Upload, Settings, Trash2, Landmark, ArrowRight, Check, FileSpreadsheet, AlertTriangle, Calendar } from "lucide-react";
 import { shellColors } from "../../constants/theme";
 
-function BankFilesCard({ bankFiles, xeroAccountNames, onUpload, onRemove, onEditMapping, onSetLabel, onSetMonth, onSetTolerance }) {
+function BankFilesCard({ bankFiles, xeroAccountNames, onUpload, onRemove, onEditMapping, onSetLabel, onSetMonth, onSetTolerance, onSetDateFormat }) {
   return (
     <div style={{ background: "#fff", border: `1px solid ${shellColors.line}`, borderRadius: 12, padding: 20 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
@@ -80,6 +80,18 @@ function BankFilesCard({ bankFiles, xeroAccountNames, onUpload, onRemove, onEdit
                 style={{ width: "100%", marginTop: 4, border: `1px solid ${shellColors.line}`, borderRadius: 8, padding: "6px 8px", fontSize: 12.5, background: "#fff", boxSizing: "border-box" }}
               />
             </div>
+          </div>
+
+          <div style={{ marginTop: 8 }}>
+            <label style={{ fontSize: 10.5, fontWeight: 700, color: shellColors.inkMuted, textTransform: "uppercase" }}>Date format (e.g. 03/04)</label>
+            <select
+              value={bf.mapping?.dateFormatPref || bf.dateFormatPref || "dmy"}
+              onChange={(e) => onSetDateFormat && onSetDateFormat(bf.id, e.target.value)}
+              style={{ width: "100%", marginTop: 4, border: `1px solid ${shellColors.line}`, borderRadius: 8, padding: "6px 8px", fontSize: 12.5, background: "#fff" }}
+            >
+              <option value="dmy">Day/Month/Year</option>
+              <option value="mdy">Month/Day/Year</option>
+            </select>
           </div>
 
           <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>

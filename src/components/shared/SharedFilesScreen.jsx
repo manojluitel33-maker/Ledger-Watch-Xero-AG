@@ -8,7 +8,7 @@ import useViewport from "../../hooks/useViewport";
 function SharedFilesScreen({
   sharedFile, sharedMapping, onUploadMain, onRemoveMain, onEditMainMapping, fileError,
   coaFile, coaMapping, onUploadCoa, onRemoveCoa, onEditCoaMapping, coaError,
-  bankFiles, xeroAccountNames, onUploadBank, onRemoveBank, onEditBankMapping, onSetBankLabel, onSetBankMonth, onSetBankTolerance, bankError,
+  bankFiles, xeroAccountNames, onUploadBank, onRemoveBank, onEditBankMapping, onSetBankLabel, onSetBankMonth, onSetBankTolerance, onSetBankDateFormat, bankError,
   onRunReport,
 }) {
   const { isMobile } = useViewport();
@@ -54,6 +54,7 @@ function SharedFilesScreen({
           onSetLabel={onSetBankLabel}
           onSetMonth={onSetBankMonth}
           onSetTolerance={onSetBankTolerance}
+          onSetDateFormat={onSetBankDateFormat}
         />
       </div>
 

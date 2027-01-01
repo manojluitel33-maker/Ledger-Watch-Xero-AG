@@ -45,7 +45,7 @@ export const DASHBOARD_MODULES = [
 export const UNIVERSAL_FIELDS = [
   { key: "date", label: "Date", match: /date/i, required: true, usedBy: "all four tools" },
   { key: "account", label: "Account / category (leave as None for a grouped Xero export — one section per account)", match: /account\s*name|^account$|category/i, required: false, usedBy: "all four tools" },
-  { key: "amount", label: "Amount", match: /gross|amount|debit|credit|^net$|^total$|value/i, required: true, usedBy: "all four tools" },
+  { key: "amount", label: "Amount", match: /gross|amount|debit|credit|^net$|^total$|value/i, matches: [/^amount$|^amt$/i, /gross|amount/i, /^net$|^total$|value/i, /debit|credit/i], required: true, usedBy: "all four tools" },
   { key: "vendor", label: "Vendor / contact", match: /vendor|contact|supplier|payee/i, required: false, usedBy: "Duplicate Audit, Vendor Review" },
   { key: "description", label: "Description", match: /description|memo|narrative/i, required: false, usedBy: "Duplicate Audit (fallback for vendor)" },
   { key: "accountCode", label: "Account code", match: /account\s*code|^code$/i, required: false, usedBy: "Duplicate Audit" },
